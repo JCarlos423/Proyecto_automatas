@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CommandFlow · SmartHome</title>
+<style>
+  :root {
+    --fog: #dce5e9; --panel: #f4f8f9; --ink: #112230; --muted: #5b6f7c; --line: #c3d0d7;
+    --lamp: #f0b33c; --lamp-soft: #fbe6b0; --teal: #1b7f73; --coral: #d4553b;
+    --console: #14232e; --chalk: #e6eee9; --chalk-dim: #8fa5b0;
+    --ui: "Avenir Next", "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+    --mono: "Cascadia Code", "SF Mono", Consolas, "DejaVu Sans Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fog: #0e1a22; --panel: #16262f; --ink: #e6eee9; --muted: #93a8b3; --line: #2b4150; --lamp-soft: #4a3a14; --console: #0a141b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fog); color: var(--ink); font-family: var(--ui); line-height: 1.45; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 22px 28px 8px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+  h1 small { font-weight: 400; color: var(--muted); font-size: 16px; margin-left: 10px; }
+  main { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(360px, 7fr); gap: 22px; padding: 14px 28px 40px; max-width: 1280px; margin: 0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 12px 14px 32px; } header { padding: 18px 14px 4px; } }
+  h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  button { font: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+  /* ---- Dispositivos ---- */
+  #devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 12px; }
+  .dev { position: relative; border: 1.5px solid var(--line); border-radius: 8px; padding: 12px; min-height: 128px;
+         display: flex; flex-direction: column; gap: 4px; background: var(--panel); transition: background .35s, border-color .35s, box-shadow .35s; }
+  .dev svg { width: 38px; height: 38px; stroke: var(--muted); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: stroke .3s; }
+  .dev .id { font-family: var(--mono); font-size: 13px; font-weight: 600; margin-top: auto; overflow-wrap: anywhere; }
+  .dev .type { font-size: 12px; color: var(--muted); }
+  .dev .state { font-size: 13px; font-weight: 700; }
+  .dev.on { border-color: var(--lamp); background: radial-gradient(circle at 30% 20%, var(--lamp-soft), var(--panel) 75%); box-shadow: 0 0 22px -6px var(--lamp); }
+  .dev.on svg { stroke: var(--lamp); }
+  .dev.on .state { color: #a86f00; }
+  @media (prefers-color-scheme: dark) { .dev.on .state { color: var(--lamp); } }
+  .dev.alert { border-color: var(--coral); }
+  .dev.alert svg { stroke: var(--coral); }
+  .dev.alert .state { color: var(--coral); }
+  .dev.open svg .leaf { transform: skewY(-14deg) scaleX(.55); transform-origin: 6px 12px; }
+  .dev.spin svg .blades { animation: spin 1.1s linear infinite; transform-origin: 12px 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .dev.spin svg .blades { animation: none; } .dev { transition: none; } }
+  .dev.flash { animation: flash .9s ease-out; }
+  @keyframes flash { from { box-shadow: 0 0 0 4px var(--teal); } to { box-shadow: 0 0 0 0 transparent; } }
+  .temp { font-size: 30px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .temp.hot { color: var(--coral); }
+
+  /* ---- Consola ---- */
+  .console { background: var(--console); border-radius: 8px; padding: 14px; }
+  .console label { color: var(--chalk-dim); font-size: 13px; display: block; margin-bottom: 8px; }
+  textarea { width: 100%; min-height: 128px; resize: vertical; background: transparent; color: var(--chalk); border: 1.5px solid #34505f;
+             border-radius: 6px; padding: 10px 12px; font-family: var(--mono); font-size: 15px; line-height: 1.55; }
+  textarea:focus { border-color: var(--lamp); outline: none; box-shadow: 0 0 0 3px #f0b33c44; }
+  .bar { display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+  .run { background: var(--lamp); color: #1a1405; border: 0; border-radius: 6px; padding: 9px 20px; font-weight: 700; }
+  .run:hover { filter: brightness(1.07); }
+  .run:disabled { opacity: .6; cursor: progress; }
+  .opt { color: var(--chalk-dim); font-size: 13px; display: flex; align-items: center; gap: 6px; margin: 0; }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .examples button { background: #1f3544; color: var(--chalk); border: 1px solid #34505f; border-radius: 5px; padding: 4px 9px; font-family: var(--mono); font-size: 12px; }
+  .examples button:hover { border-color: var(--lamp); }
+  .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-size: 13px; }
+  .ghost:hover { color: var(--ink); border-color: var(--muted); }
+
+  /* ---- Resultado ---- */
+  #banner { margin-top: 16px; padding: 10px 14px; border-radius: 6px; font-weight: 600; display: none; border-left: 5px solid; }
+  #banner.ok { display: block; background: #1b7f7320; border-color: var(--teal); }
+  #banner.err { display: block; background: #d4553b1c; border-color: var(--coral); }
+  [role=tablist] { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 0; border-bottom: 1px solid var(--line); }
+  [role=tab] { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px; color: var(--muted); font-weight: 600; font-size: 14px; }
+  [role=tab][aria-selected=true] { color: var(--ink); border-color: var(--lamp); }
+  .pane { padding-top: 12px; min-height: 90px; }
+  pre, .mono { font-family: var(--mono); font-size: 13px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .empty { color: var(--muted); font-size: 14px; }
+  .lines div { padding: 3px 0; font-family: var(--mono); font-size: 13px; border-bottom: 1px dashed var(--line); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips span { font-family: var(--mono); font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 2px 7px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 560px) { .cols { grid-template-columns: 1fr; } }
+  .cols h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td.when { color: var(--muted); white-space: nowrap; font-family: var(--mono); font-size: 12px; }
+  .bad { color: var(--coral); font-weight: 700; } .good { color: var(--teal); font-weight: 700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CommandFlow<small>Casa inteligente</small></h1>
+  <button class="ghost" id="reset" title="Devuelve todos los dispositivos a su estado inicial y borra el historial">Restablecer la casa</button>
+</header>
+
+<main>
+  <section aria-labelledby="h-dev">
+    <h2 id="h-dev">Dispositivos</h2>
+    <div id="devices" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="h-con">
+    <h2 id="h-con">Consola de instrucciones</h2>
+    <div class="console">
+      <label for="src">Escribe una instrucción por línea</label>
+      <textarea id="src" spellcheck="false" autocomplete="off">ENCENDER led1
+SI temperatura > 25 ENTONCES ENCENDER ventilador1</textarea>
+      <div class="bar">
+        <button class="run" id="run">Ejecutar</button>
+        <label class="opt"><input type="checkbox" id="optimize" checked> Optimizar código intermedio</label>
+        <span class="opt">Ctrl + Enter</span>
+      </div>
+      <div class="examples" id="examples" aria-label="Ejemplos"></div>
+    </div>
+
+    <div id="banner" role="status"></div>
+
+    <div role="tablist" id="tabs" aria-label="Detalle del procesamiento"></div>
+    <div class="pane" id="pane" role="tabpanel"></div>
+  </section>
+</main>
+
+<script>
+const EXAMPLES = [
+  'ENCENDER led1', 'APAGAR led1', 'ACTIVAR alarma1', 'DESACTIVAR alarma1', 'ABRIR puerta_principal',
+  'CONSULTAR led2', 'LISTAR DISPOSITIVOS', 'AJUSTAR temperatura A 33',
+  'SI led1 == ENCENDIDO ENTONCES APAGAR led1', 'NOTIFICAR "Alarma activada"',
+  'ENVIAR CORREO A "usuario@ejemplo.com" MENSAJE "Hola, esta es una prueba"',
+  'ENCENDER alarma1', 'ENCENDER dispositivo99', 'ENCENDER', 'ENCENDER led1@'
+];
+const TABS = [['salida','Salida'],['tokens','Tokens'],['ast','AST'],['semantico','Semántico'],['ir','Código intermedio'],['historial','Historial']];
+const ICONS = {
+  LED: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  VENTILADOR: '<g class="blades"><path d="M12 12c0-4 1-7 4-7 2 0 2 3-1 5l-3 2zM12 12c4 0 7 1 7 4 0 2-3 2-5-1l-2-3zM12 12c0 4-1 7-4 7-2 0-2-3 1-5l3-2zM12 12c-4 0-7-1-7-4 0-2 3-2 5 1l2 3z"/></g><circle cx="12" cy="12" r="1.3"/>',
+  ALARMA: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21a2 2 0 0 0 4 0"/>',
+  PUERTA: '<path d="M5 21V4h10v17M3 21h18"/><path class="leaf" d="M15 4l-0 17"/><circle cx="12.5" cy="12.5" r=".6"/>',
+  SENSOR: '<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/>'
+};
+let last = null, tab = 'salida', prevStates = {};
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+function renderDevices(list) {
+  const box = $('devices'); box.replaceChildren();
+  for (const d of list) {
+    const on = ['ENCENDIDO','ABIERTA'].includes(d.estado) || d.estado === 'ACTIVADA' && d.tipo === 'ALARMA';
+    const card = el('div', 'dev');
+    if (d.tipo === 'ALARMA') { if (d.estado === 'ACTIVADA') card.classList.add('alert'); }
+    else if (on) card.classList.add('on');
+    if (d.tipo === 'VENTILADOR' && d.estado === 'ENCENDIDO') card.classList.add('spin');
+    if (d.tipo === 'PUERTA' && d.estado === 'ABIERTA') card.classList.add('open');
+    if (prevStates[d.id] !== undefined && prevStates[d.id] !== d.estado) card.classList.add('flash');
+    card.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[d.tipo] || '') + '</svg>');
+    if (d.tipo === 'SENSOR') {
+      const t = el('div', 'temp', d.estado + ' °C'); if (Number(d.estado) > 30) t.classList.add('hot'); card.append(t);
+    } else card.append(el('div', 'state', d.estado));
+    card.append(el('div', 'id', d.id), el('div', 'type', d.tipo.toLowerCase()));
+    box.append(card);
+  }
+  prevStates = Object.fromEntries(list.map(d => [d.id, d.estado]));
+}
+
+function renderTabs() {
+  const t = $('tabs'); t.replaceChildren();
+  for (const [key, label] of TABS) {
+    const b = el('button', null, label); b.role = 'tab'; b.setAttribute('aria-selected', key === tab);
+    b.onclick = () => { tab = key; renderTabs(); renderPane(); };
+    t.append(b);
+  }
+}
+
+async function renderPane() {
+  const p = $('pane'); p.replaceChildren();
+  const empty = msg => p.append(el('div', 'empty', msg));
+  if (tab === 'historial') {
+    const rows = await (await fetch('/api/history')).json();
+    if (!rows.length) return empty('Todavía no hay operaciones registradas.');
+    const t = el('table');
+    for (const r of rows) {
+      const tr = el('tr'); tr.append(el('td', 'when', r.fecha), el('td', r.ok ? 'good' : 'bad', r.tipo), el('td', 'mono', r.detalle)); t.append(tr);
+    }
+    return p.append(t);
+  }
+  if (!last) return empty('Ejecuta una instrucción para ver aquí cada fase del procesamiento.');
+  if (tab === 'salida') {
+    if (!last.salida || !last.salida.length) return empty(last.ok ? 'La ejecución no produjo mensajes.' : 'No se ejecutó nada: el programa no pasó la validación.');
+    const box = el('div', 'lines'); last.salida.forEach(l => box.append(el('div', null, l))); return p.append(box);
+  }
+  if (tab === 'tokens') {
+    if (!last.tokens) return empty('El análisis léxico no produjo tokens.');
+    const box = el('div', 'chips'); last.tokens.forEach(x => box.append(el('span', null, x))); return p.append(box);
+  }
+  if (tab === 'ast') return last.ast ? p.append(el('pre', null, last.ast)) : empty('No se construyó el árbol: hubo un error antes del análisis sintáctico.');
+  if (tab === 'semantico') return last.semantico ? p.append(el('pre', null, JSON.stringify(last.semantico, null, 2))) : empty('El análisis semántico no se llegó a ejecutar.');
+  if (tab === 'ir') {
+    if (!last.ir) return empty('No se generó código intermedio.');
+    const cols = el('div', 'cols'), a = el('div'), b = el('div');
+    a.append(el('h3', null, 'Generado'), el('pre', null, last.ir.join('\n')));
+    b.append(el('h3', null, 'Optimizado'), el('pre', null, last.irOptimizado ? last.irOptimizado.join('\n') : '(optimización desactivada)'));
+    cols.append(a, b); p.append(cols);
+    if (last.optimizaciones && last.optimizaciones.length) {
+      const log = el('div', 'lines'); log.style.marginTop = '12px';
+      last.optimizaciones.forEach(l => log.append(el('div', null, l))); p.append(log);
+    }
+  }
+}
+
+async function run() {
+  const btn = $('run'); btn.disabled = true;
+  try {
+    const res = await fetch('/api/execute?optimize=' + $('optimize').checked, { method: 'POST', body: $('src').value });
+    last = await res.json();
+    $('src').value = '';   // la consola se vacía: una línea errónea no se reenvía
+    const b = $('banner');
+    b.className = last.ok ? 'ok' : 'err';
+    b.textContent = last.ok ? 'Instrucciones ejecutadas correctamente.' : last.error;
+    renderDevices(last.dispositivos);
+    if (!last.ok && tab !== 'historial') tab = 'salida';
+    renderTabs(); renderPane();
+  } catch (e) {
+    $('banner').className = 'err'; $('banner').textContent = 'No se pudo contactar con el servidor.';
+   } finally { btn.disabled = false; $('src').focus(); }
+}
+
+$('run').onclick = run;
+$('src').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } });
+$('reset').onclick = async () => {
+  renderDevices(await (await fetch('/api/reset', { method: 'POST' })).json());
+  last = null; $('banner').className = ''; renderPane();
+};
+for (const ex of EXAMPLES) {
+  const b = el('button', null, ex.length > 34 ? ex.slice(0, 32) + '…' : ex); b.title = ex;
+  b.onclick = () => { const s = $('src'); s.value = (s.value.trim() ? s.value.replace(/\s+$/, '') + '\n' : '') + ex; s.focus(); };
+  $('examples').append(b);
+}
+
+(async () => { renderDevices(await (await fetch('/api/devices')).json()); renderTabs(); renderPane(); })();
+</script>
+</body>
+</html>
