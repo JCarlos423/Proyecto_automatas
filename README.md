@@ -12,14 +12,14 @@ texto → Lexer → Parser → AST → Análisis semántico → IR → Optimizad
 
 ## Equipo
 
-| Rol | Integrante | Módulo | Rama |
-|---|---|---|---|
-| Líder técnico | _(completar)_ | `CommandFlowEngine`, `Main`, arquitectura e integración | `feature/integracion` |
-| Frontend | _(completar)_ | `index.html` | `feature/frontend` |
-| Backend | _(completar)_ | `web/`, persistencia, cliente SMTP | `feature/backend` |
-| Lenguaje | _(completar)_ | `lexer/`, `parser/` | `feature/lexer-parser` |
-| Semántico | _(completar)_ | `semantic/`, `ir/` | `feature/semantic` |
-| Ejecución y DevOps | _(completar)_ | `optimizer/`, máquina virtual, pruebas, Docker | `feature/executor-docker` |
+| Rol | Módulo | Rama |
+|---|---|---|
+| Líder técnico | `CommandFlowEngine`, `Main`, arquitectura e integración | `feature/integracion` |
+| Frontend | `index.html` | `feature/frontend` |
+| Backend | `web/`, persistencia, cliente SMTP | `feature/backend` |
+| Lenguaje | `lexer/`, `parser/` | `feature/lexer-parser` |
+| Semántico | `semantic/`, `ir/` | `feature/semantic` |
+| Ejecución y DevOps | `optimizer/`, máquina virtual, pruebas, Docker | `feature/executor-docker` |
 
 ## Instalación y ejecución (Docker)
 
