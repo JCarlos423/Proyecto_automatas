@@ -20,6 +20,7 @@ import java.util.Set;
  */
 public final class VirtualMachine {
 
+        private static final String NOTIFY_TO = "notificaciones@smarthome.local";
     private final SymbolTable table;
     private final EmailService email;
     private final DeviceRepository repo;
@@ -57,9 +58,14 @@ public final class VirtualMachine {
                     case SET_STATE -> {
                         Device d = device(ins.a());
                         validate(d, ins.b());
-                        d.setState(ins.b());
-                        changed.add(d);
-                        out.add(d.id() + " ahora está " + describe(d) + ".");
+                        if (sameValue(d, ins.b())) {
+                            out.add("Aviso: " + d.id() + (d.type().isNumeric() ? " ya tiene el valor " : " ya está ")
+                                    + describe(d) + "; no se realizó ningún cambio.");
+                        } else {
+                            d.setState(ins.b());
+                            changed.add(d);
+                            out.add(d.id() + " ahora está " + describe(d) + ".");
+                        }
                     }
                     case COMPARE -> flag = compare(acc, ins.a(), ins.b());
                     case JUMP_IF_FALSE -> { if (!flag) pc = labels.get(ins.a()); }
@@ -67,6 +73,12 @@ public final class VirtualMachine {
                     case NOTIFY -> {
                         repo.logEvent("NOTIFICACION", ins.a(), true);
                         out.add("Notificación registrada: " + ins.a());
+                        try {
+                            email.send(NOTIFY_TO, ins.a());
+                            out.add("Notificación enviada a Mailpit (" + NOTIFY_TO + ").");
+                        } catch (IOException e) {
+                            out.add("Aviso: no se pudo enviar la notificación a Mailpit (" + e.getMessage() + ").");
+                        }
                     }
                     case SEND_EMAIL -> {
                         try {
@@ -106,6 +118,12 @@ public final class VirtualMachine {
         } else if (!d.type().states().contains(value)) {
             throw new IllegalStateException("Estado inválido para " + d.id() + ": " + value);
         }
+    }
+
+        /** ¿El dispositivo ya está en el valor solicitado? (compara numéricamente en los sensores) */
+    private static boolean sameValue(Device d, String value) {
+        if (d.type().isNumeric()) return Double.parseDouble(d.state()) == Double.parseDouble(value);
+        return d.state().equals(value);
     }
 
     private static String describe(Device d) {

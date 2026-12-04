@@ -71,6 +71,7 @@
   /* ---- Resultado ---- */
   #banner { margin-top: 16px; padding: 10px 14px; border-radius: 6px; font-weight: 600; display: none; border-left: 5px solid; }
   #banner.ok { display: block; background: #1b7f7320; border-color: var(--teal); }
+    #banner.warn { display: block; background: #f0b33c26; border-color: var(--lamp); }
   #banner.err { display: block; background: #d4553b1c; border-color: var(--coral); }
   [role=tablist] { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 0; border-bottom: 1px solid var(--line); }
   [role=tab] { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px; color: var(--muted); font-weight: 600; font-size: 14px; }
@@ -216,8 +217,9 @@ async function run() {
     last = await res.json();
     $('src').value = '';   // la consola se vacía: una línea errónea no se reenvía
     const b = $('banner');
-    b.className = last.ok ? 'ok' : 'err';
-    b.textContent = last.ok ? 'Instrucciones ejecutadas correctamente.' : last.error;
+    const avisos = (last.salida || []).filter(l => l.startsWith('Aviso:'));
+    b.className = !last.ok ? 'err' : (avisos.length ? 'warn' : 'ok');
+    b.textContent = !last.ok ? last.error : (avisos.length ? avisos.join('  ') : 'Instrucciones ejecutadas correctamente.');
     renderDevices(last.dispositivos);
     if (!last.ok && tab !== 'historial') tab = 'salida';
     renderTabs(); renderPane();
